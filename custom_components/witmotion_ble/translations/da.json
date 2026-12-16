@@ -1,0 +1,32 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Enheden er allerede konfigureret.",
+      "no_devices_found": "Ingen kompatible WitMotion-sensorer blev fundet.",
+      "not_supported": "Denne Bluetooth-enhed understøttes ikke."
+    },
+    "step": {
+      "bluetooth_confirm": {
+        "description": "Vil du konfigurere {name}?"
+      },
+      "user": {
+        "data": {
+          "address": "Enhed"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "acceleration_x": { "name": "Acceleration X" },
+      "acceleration_y": { "name": "Acceleration Y" },
+      "acceleration_z": { "name": "Acceleration Z" },
+      "angular_velocity_x": { "name": "Vinkelhastighed X" },
+      "angular_velocity_y": { "name": "Vinkelhastighed Y" },
+      "angular_velocity_z": { "name": "Vinkelhastighed Z" },
+      "angle_x": { "name": "Vinkel X" },
+      "angle_y": { "name": "Vinkel Y" },
+      "angle_z": { "name": "Vinkel Z" }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "no_devices_found": "No compatible WitMotion sensors were discovered.",
+      "not_supported": "This Bluetooth device is not supported."
+    },
+    "step": {
+      "bluetooth_confirm": {
+        "description": "Set up {name}?"
+      },
+      "user": {
+        "data": {
+          "address": "Device"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "acceleration_x": { "name": "Acceleration X" },
+      "acceleration_y": { "name": "Acceleration Y" },
+      "acceleration_z": { "name": "Acceleration Z" },
+      "angular_velocity_x": { "name": "Angular velocity X" },
+      "angular_velocity_y": { "name": "Angular velocity Y" },
+      "angular_velocity_z": { "name": "Angular velocity Z" },
+      "angle_x": { "name": "Angle X" },
+      "angle_y": { "name": "Angle Y" },
+      "angle_z": { "name": "Angle Z" }
+    }
+  }
+}
