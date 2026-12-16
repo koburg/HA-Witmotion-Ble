@@ -4,18 +4,28 @@ title: WitMotion BLE for Home Assistant
 
 ## Status
 
-This repository is a work in progress. It does not yet contain an installable integration. Discovery and operation have not been verified against a WT9011DCL-BT50.
+This is an experimental custom integration. It has not yet been tested with a physical WT9011DCL-BT50, and compatibility with other models is not guaranteed. Please report your sensor's model and Bluetooth advertising name if discovery or readings do not work.
 
-## Goal
+## Features
 
-Build a Home Assistant Marketplace custom integration for WitMotion Bluetooth Low Energy sensors, initially targeting the WT9011DCL-BT50. The integration should discover compatible devices and use Home Assistant's existing Bluetooth adapters or connectable Bluetooth proxies.
+- Bluetooth discovery for devices advertising names beginning with `WT9` or `BWT9`. Renamed sensors may not match.
+- Uses Home Assistant's Bluetooth integration, including connectable Bluetooth proxies. A continuous connection is required; Bluetooth Classic and passive-only proxies are not supported.
+- Acceleration X/Y/Z in m/s², angular velocity X/Y/Z in °/s, and angles X/Y/Z in degrees, from the BLE 5.0 streaming frame. Entity updates are limited to approximately once per second.
+- Reads the sensor's output mode before publishing measurements. Only mode 0 (acceleration, angular velocity and angles) is supported; other modes remain unavailable to avoid incorrect readings. Set the mode in the WitMotion application if necessary.
+- Automatic reconnection and unavailable states when the sensor stops sending data.
 
-## Research
+## Installation
 
-- [WitMotion's BLE 5.0 SDK](https://github.com/WITMOTION/WitBluetooth_BWT901BLE5_0) contains a Python example for a BLE 5.0 sensor. Its example uses an active GATT connection and notifications for acceleration, angular velocity and angles; compatibility with the WT9011DCL-BT50 must be verified on a device.
-- [Home Assistant Bluetooth integration development](https://contributors.home-assistant.io/core/integrations/bluetooth/#best-practices) describes using its shared scanners and connection management instead of starting another scanner.
-- [Marketplace custom integrations](https://contributors.home-assistant.io/marketplace/guides/integrations/) describes repository structure, metadata and validation requirements. Inclusion in the public catalog requires a separate review.
+Requires Home Assistant 2026.12 or newer and a working, connectable Bluetooth adapter or proxy. Disconnect other applications from the sensor before setup.
 
-## Outstanding work
+1. In Home Assistant's Marketplace, add `https://github.com/koburg/HA-Witmotion-Ble` as a custom repository in the integration category and install it. This repository is not in the public Marketplace catalog.
+2. Switch on the sensor near a connectable Bluetooth adapter. Under **Settings > Devices & services**, accept the discovered WitMotion device, or choose **Add integration > WitMotion BLE** and select it.
+3. If the device is not found, check its Bluetooth advertising name and adapter/proxy connection capability. See [Bluetooth troubleshooting](https://www.home-assistant.io/integrations/bluetooth/#troubleshooting).
 
-Implement and test discovery, connection/reconnection, parsing, Home Assistant entities, configuration flow and Marketplace packaging. Validate supported advertising identifiers, packet formats and measurements with actual hardware before claiming model support.
+## Protocol and limitations
+
+The decoder implements the streaming format illustrated by [WitMotion's BLE 5.0 SDK](https://github.com/WITMOTION/WitBluetooth_BWT901BLE5_0), independently of the SDK. It does not configure or calibrate sensors, request magnetic data, expose battery values, or support every WitMotion protocol. Actual device compatibility and measurement accuracy require hardware verification.
+
+## Development
+
+Install the test dependencies from `requirements_test.txt` in a Python 3.14 virtual environment and run `pytest`. For Home Assistant's packaging requirements, see [publishing custom integrations](https://contributors.home-assistant.io/marketplace/guides/integrations/).
