@@ -5,7 +5,7 @@ from pathlib import Path
 from struct import pack
 import unittest
 
-path = Path(__file__).parents[1] / "custom_components" / "witmotion_ble" / "protocol.py"
+path = Path(__file__).parents[1] / "custom_components/witmotion_ble/protocol.py"
 spec = importlib.util.spec_from_file_location("witmotion_protocol", path)
 assert spec and spec.loader
 protocol = importlib.util.module_from_spec(spec)
