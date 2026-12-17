@@ -1,6 +1,9 @@
 """Decode the WitMotion BLE 5.0 streaming measurements."""
 
+import logging
 from struct import unpack
+
+_LOGGER = logging.getLogger(__name__)
 
 STANDARD_GRAVITY = 9.80665
 FRAME_SIZE = 20
@@ -14,6 +17,19 @@ KEYS = (
     "angle_x",
     "angle_y",
     "angle_z",
+)
+BATTERY_THRESHOLDS = (
+    (397, 100),
+    (393, 90),
+    (387, 75),
+    (382, 60),
+    (379, 50),
+    (377, 40),
+    (373, 30),
+    (370, 20),
+    (368, 15),
+    (350, 10),
+    (340, 5),
 )
 
 
@@ -39,6 +55,22 @@ class StreamDecoder:
             if frame[1] == 0x71:
                 if frame[2] == 0x96 and frame[3] == 0:
                     self.output_mode = int.from_bytes(frame[4:6], "little")
+                elif frame[2] == 0x64 and frame[3] == 0:
+                    centivolts = int.from_bytes(frame[4:6], "little")
+                    if not 200 <= centivolts <= 500:
+                        _LOGGER.warning(
+                            "Invalid battery voltage: %s centivolts", centivolts
+                        )
+                        continue
+                    percent = next(
+                        (
+                            percent
+                            for threshold, percent in BATTERY_THRESHOLDS
+                            if centivolts >= threshold
+                        ),
+                        0,
+                    )
+                    measurements.append({"battery": percent})
                 continue
             values = unpack("<9h", frame[2:])
             scales = (16 * STANDARD_GRAVITY / 32768,) * 3 + (

@@ -11,6 +11,7 @@ This is an experimental custom integration. It has not yet been tested with a ph
 - Bluetooth discovery for devices advertising names beginning with `WT9` or `BWT9`. Renamed sensors may not match.
 - Uses Home Assistant's Bluetooth integration, including connectable Bluetooth proxies. A continuous connection is required; Bluetooth Classic and passive-only proxies are not supported.
 - Acceleration X/Y/Z in m/s², angular velocity X/Y/Z in °/s, and angles X/Y/Z in degrees, from the BLE 5.0 streaming frame. Entity updates are limited to approximately once per second.
+- Battery percentage, estimated from battery voltage using the [WT9011DCL-BT50 voltage thresholds](https://github.com/ben-wes/pd-witsensor). It is requested every five minutes and becomes unavailable if no valid response arrives for 15 minutes; the sensor may not answer while streaming.
 - Reads the sensor's output mode before publishing measurements. Only mode 0 (acceleration, angular velocity and angles) is supported; other modes remain unavailable to avoid incorrect readings. Set the mode in the WitMotion application if necessary.
 - Automatic reconnection and unavailable states when the sensor stops sending data.
 
@@ -24,7 +25,7 @@ Requires Home Assistant 2026.12 or newer and a working, connectable Bluetooth ad
 
 ## Protocol and limitations
 
-The decoder implements the streaming format illustrated by [WitMotion's BLE 5.0 SDK](https://github.com/WITMOTION/WitBluetooth_BWT901BLE5_0), independently of the SDK. It does not configure or calibrate sensors, request magnetic data, expose battery values, or support every WitMotion protocol. Actual device compatibility and measurement accuracy require hardware verification.
+The decoder implements the streaming format illustrated by [WitMotion's BLE 5.0 SDK](https://github.com/WITMOTION/WitBluetooth_BWT901BLE5_0), independently of the SDK. It does not configure or calibrate sensors, request magnetic data, or support every WitMotion protocol. Actual battery reporting, device compatibility and measurement accuracy require hardware verification.
 
 ## Development
 

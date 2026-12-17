@@ -1,11 +1,12 @@
 """Sensors for WitMotion BLE."""
 
 from homeassistant.components.sensor import (
+    SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import DEGREE
+from homeassistant.const import DEGREE, PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -32,7 +33,14 @@ def _description(key: str) -> SensorEntityDescription:
     )
 
 
-DESCRIPTIONS = tuple(_description(key) for key in KEYS)
+DESCRIPTIONS = tuple(_description(key) for key in KEYS) + (
+    SensorEntityDescription(
+        key="battery",
+        device_class=SensorDeviceClass.BATTERY,
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+)
 
 
 async def async_setup_entry(
@@ -70,7 +78,9 @@ class WitMotionSensor(SensorEntity):
 
     @property
     def available(self) -> bool:
-        return self.client.available
+        return self.client.available and (
+            self.entity_description.key != "battery" or "battery" in self.client.values
+        )
 
     @property
     def native_value(self) -> float | None:

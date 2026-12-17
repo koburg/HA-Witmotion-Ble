@@ -20,6 +20,8 @@ _LOGGER = logging.getLogger(__name__)
 RETRY_SECONDS = 15
 DATA_TIMEOUT = 30
 UPDATE_INTERVAL = 1
+BATTERY_INTERVAL = 300
+BATTERY_STALE_AFTER = 900
 
 
 class UnsupportedOutputMode(Exception):
@@ -41,6 +43,7 @@ class WitMotionClient:
         self._mode_event = asyncio.Event()
         self._decoder = StreamDecoder()
         self._last_update = 0.0
+        self._battery_updated: float | None = None
 
     @callback
     def subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -67,12 +70,25 @@ class WitMotionClient:
             self._mode_event.set()
         if not frames or self._decoder.output_mode != 0:
             return
-        self.values = frames[-1]
-        self._data_event.set()
         now = time.monotonic()
-        if not self.available or now - self._last_update >= UPDATE_INTERVAL:
-            self.available = True
-            self._last_update = now
+        motion_received = False
+        battery_received = False
+        for frame in frames:
+            self.values.update(frame)
+            if "battery" in frame:
+                self._battery_updated = now
+                battery_received = True
+            else:
+                motion_received = True
+        if motion_received:
+            self._data_event.set()
+        if battery_received or (
+            motion_received
+            and (not self.available or now - self._last_update >= UPDATE_INTERVAL)
+        ):
+            if motion_received:
+                self.available = True
+                self._last_update = now
             self._notify_listeners()
 
     @callback
@@ -104,6 +120,8 @@ class WitMotionClient:
             self._decoder = StreamDecoder()
             self._data_event.clear()
             self._mode_event.clear()
+            self.values.pop("battery", None)
+            self._battery_updated = None
 
             @callback
             def on_disconnect(_: BleakClient) -> None:
@@ -132,7 +150,26 @@ class WitMotionClient:
                         f"Unsupported output mode {self._decoder.output_mode}; select "
                         "acceleration, angular velocity and angles in the WitMotion application"
                     )
+                next_battery_poll = 0.0
                 while client.is_connected and not disconnected.is_set():
+                    now = time.monotonic()
+                    if self._battery_updated is not None and (
+                        now - self._battery_updated >= BATTERY_STALE_AFTER
+                    ):
+                        self.values.pop("battery", None)
+                        self._battery_updated = None
+                        self._notify_listeners()
+                        _LOGGER.warning("Battery data from %s is stale", self.name)
+                    if now >= next_battery_poll:
+                        try:
+                            await client.write_gatt_char(
+                                WRITE_UUID, b"\xff\xaa\x27\x64\x00", response=False
+                            )
+                        except (BleakError, OSError, TimeoutError) as err:
+                            _LOGGER.warning(
+                                "Battery request to %s failed: %s", self.name, err
+                            )
+                        next_battery_poll = time.monotonic() + BATTERY_INTERVAL
                     await asyncio.wait_for(self._data_event.wait(), DATA_TIMEOUT)
                     self._data_event.clear()
             except (BleakError, OSError, TimeoutError, UnsupportedOutputMode) as err:
