@@ -201,7 +201,8 @@ class TestClient(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(client_module.bluetooth, "async_ble_device_from_address", return_value=object()),
             patch.object(client_module, "establish_connection", connect),
-            patch.object(client_module, "BATTERY_STALE_AFTER", 0.01),n        ):
+            patch.object(client_module, "BATTERY_STALE_AFTER", 0.01),
+        ):
             client.start()
             await asyncio.wait_for(requested.wait(), 1)
             fake.callback(None, bytearray(b"\x55\x71\x64\x00" + pack("<H", 393) + bytes(14)))
