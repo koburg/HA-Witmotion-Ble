@@ -119,6 +119,101 @@ class TestClient(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(client.available)
         self.assertEqual(client.values, {})
 
+    async def test_battery_is_merged_with_motion_and_notifies_listeners(self):
+        client = client_module.WitMotionClient(object(), "address", "sensor")
+        updates = []
+        client.subscribe(lambda: updates.append(client.values.copy()))
+        client._on_data(None, bytearray(MODE_ZERO + FRAME))
+        client._on_data(None, bytearray(b"\x55\x71\x64\x00" + pack("<H", 393) + bytes(14)))
+        self.assertEqual(updates[-1]["battery"], 90)
+        self.assertIn("acceleration_x", updates[-1])
+        client._on_data(None, bytearray(FRAME))
+        self.assertEqual(client.values["battery"], 90)
+
+    async def test_battery_polling_and_missing_response_do_not_interrupt_motion(self):
+        battery_requested = asyncio.Event()
+        commands = []
+
+        class FakeBleakClient:
+            is_connected = True
+
+            async def start_notify(self, uuid, callback):
+                self.callback = callback
+
+            async def write_gatt_char(self, uuid, data, response):
+                commands.append(data)
+                if data[3] == 0x96:
+                    self.callback(None, bytearray(MODE_ZERO + FRAME))
+                elif data[3] == 0x64:
+                    battery_requested.set()
+                    self.callback(None, bytearray(FRAME))
+
+            async def disconnect(self):
+                self.is_connected = False
+
+        async def connect(*args, **kwargs):
+            return FakeBleakClient()
+
+        class Hass:
+            def async_create_background_task(self, coro, name):
+                return asyncio.create_task(coro, name=name)
+
+        client = client_module.WitMotionClient(Hass(), "address", "sensor")
+        with (
+            patch.object(client_module.bluetooth, "async_ble_device_from_address", return_value=object()),
+            patch.object(client_module, "establish_connection", connect),
+        ):
+            client.start()
+            await asyncio.wait_for(battery_requested.wait(), 1)
+            self.assertEqual(commands, [b"\xff\xaa\x27\x96\x00", b"\xff\xaa\x27\x64\x00"])
+            self.assertTrue(client.available)
+            self.assertNotIn("battery", client.values)
+            await client.stop()
+
+    async def test_stale_battery_is_removed_without_stopping_motion(self):
+        requested = asyncio.Event()
+
+        class FakeBleakClient:
+            is_connected = True
+
+            async def start_notify(self, uuid, callback):
+                self.callback = callback
+
+            async def write_gatt_char(self, uuid, data, response):
+                if data[3] == 0x96:
+                    self.callback(None, bytearray(MODE_ZERO + FRAME))
+                else:
+                    requested.set()
+
+            async def disconnect(self):
+                self.is_connected = False
+
+        fake = FakeBleakClient()
+
+        async def connect(*args, **kwargs):
+            return fake
+
+        class Hass:
+            def async_create_background_task(self, coro, name):
+                return asyncio.create_task(coro, name=name)
+
+        client = client_module.WitMotionClient(Hass(), "address", "sensor")
+        with (
+            patch.object(client_module.bluetooth, "async_ble_device_from_address", return_value=object()),
+            patch.object(client_module, "establish_connection", connect),
+            patch.object(client_module, "BATTERY_STALE_AFTER", 0.01),n        ):
+            client.start()
+            await asyncio.wait_for(requested.wait(), 1)
+            fake.callback(None, bytearray(b"\x55\x71\x64\x00" + pack("<H", 393) + bytes(14)))
+            self.assertEqual(client.values["battery"], 90)
+            await asyncio.sleep(0.02)
+            with self.assertLogs(client_module.__name__, level="WARNING"):
+                fake.callback(None, bytearray(FRAME))
+                await asyncio.sleep(0.01)
+            self.assertNotIn("battery", client.values)
+            self.assertTrue(client.available)
+            await client.stop()
+
     async def test_retries_after_connect_failure_and_cleans_up(self):
         connected = asyncio.Event()
         disconnected = asyncio.Event()

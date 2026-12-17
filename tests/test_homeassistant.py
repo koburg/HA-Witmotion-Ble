@@ -89,7 +89,7 @@ async def test_entry_creates_entities_and_unloads(hass):
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
-        assert len(hass.states.async_entity_ids("sensor")) == 9
+        assert len(hass.states.async_entity_ids("sensor")) == 10
         registry = er.async_get(hass)
         entity_id = registry.async_get_entity_id(
             "sensor", DOMAIN, f"{ADDRESS}_acceleration_x"
@@ -102,5 +102,13 @@ async def test_entry_creates_entities_and_unloads(hass):
             None,
             bytearray(b"\x55\x61" + pack("<9h", 2048, *([0] * 8))),
         )
+        assert float(hass.states.get(entity_id).state) == pytest.approx(9.80665, rel=0.001)
+        battery_id = registry.async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}_battery")
+        assert battery_id is not None
+        assert hass.states.get(battery_id).state == "unavailable"
+        client._on_data(None, bytearray(b"\x55\x71\x64\x00" + pack("<H", 387) + bytes(14)))
+        assert hass.states.get(battery_id).state == "75"
+        assert hass.states.get(battery_id).attributes["device_class"] == "battery"
+        assert hass.states.get(battery_id).attributes["unit_of_measurement"] == "%"
         assert float(hass.states.get(entity_id).state) == pytest.approx(9.80665, rel=0.001)
         assert await hass.config_entries.async_unload(entry.entry_id)

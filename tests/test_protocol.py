@@ -5,7 +5,7 @@ from pathlib import Path
 from struct import pack
 import unittest
 
-path = Path(__file__).parents[1] / "custom_components/witmotion_ble/protocol.py"
+path = Path(__file__).parents[1] / "custom_components" / "witmotion_ble" / "protocol.py"
 spec = importlib.util.spec_from_file_location("witmotion_protocol", path)
 assert spec and spec.loader
 protocol = importlib.util.module_from_spec(spec)
@@ -47,6 +47,21 @@ class TestStreamDecoder(unittest.TestCase):
         decoder = protocol.StreamDecoder()
         self.assertEqual(decoder.feed(b"\x55\x71\x96\x00\x02\x00" + bytes(14)), [])
         self.assertEqual(decoder.output_mode, 2)
+
+    def test_battery_voltage_thresholds_and_invalid_readings(self) -> None:
+        decoder = protocol.StreamDecoder()
+
+        def battery(voltage: int) -> bytes:
+            return b"\x55\x71\x64\x00" + pack("<H", voltage) + bytes(14)
+
+        for voltage, expected in (
+            (339, 0), (340, 5), (368, 15), (387, 75),
+            (396, 90), (397, 100), (420, 100),
+        ):
+            self.assertEqual(decoder.feed(battery(voltage)), [{"battery": expected}])
+        with self.assertLogs("witmotion_protocol", level="WARNING"):
+            self.assertEqual(decoder.feed(battery(0)), [])
+        self.assertEqual(decoder.feed(b"\x55\x71\x64\x01" + bytes(16)), [])
 
 
 if __name__ == "__main__":
